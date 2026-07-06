@@ -1,5 +1,3 @@
-# DiGi.GIS.Analytical Wiki
-
 Spatial and topographical analysis algorithms applied to geographic coordinates, boundaries, and terrain models.
 
 * **Target Framework:** `netstandard2.0`
