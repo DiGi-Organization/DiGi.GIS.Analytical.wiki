@@ -1,6 +1,7 @@
 Spatial and topographical analysis algorithms applied to geographic coordinates, boundaries, and terrain models.
 
 * **Target Framework:** `netstandard2.0`
+* **Performance & Verification:** [Benchmark](Benchmark)
 
 ### 🔗 Dependencies
 *   [DiGi.Analytical](https://github.com/ZiolkowskiJakub/DiGi.Analytical/wiki)
