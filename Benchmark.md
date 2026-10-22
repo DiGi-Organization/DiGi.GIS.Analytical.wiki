@@ -67,7 +67,13 @@ The benchmark evaluates building models captured in `BuildingModel_ValidGeometry
 
 ### Analysis
 
-- **Coordinate System Axis Order (EPSG:2180 / PL-1992):** In Poland CS92 (EPSG:2180), coordinate $X$ represents Northing (~ 630,000 m) and $Y$ represents Easting (~ 490,000 m). GUGiK's REST elevation endpoint (`GetHByXY`) requires parameter `x` to be Easting and `y` to be Northing. `DiGi.GIS.Query.Url_Elevation` automatically detects and maps Easting and Northing coordinate pairs.
+- **Coordinate System Axis Order (EPSG:2180 / PL-1992):** EPSG:2180 defines the axes as $X$ = northing and $Y$ = easting. A DiGi `Point2D` holds them the other way round — easting in `X`, northing in `Y`, the order a WMS bounding box uses (Warsaw, Palace of Culture ≈ `(637 000, 487 000)`). GUGiK's `GetHByXY` follows the official PL-1992 order: parameter `x` is the **northing** and `y` the **easting**, so `DiGi.GIS.Query.Url_Elevation` always swaps the two (it does not detect them; see the `Url_Elevation` fact in `DiGi.GIS.xUnit/Facts/Elevation.cs`). A swapped request is not rejected. Verified live on 2026-10-22:
+
+  | Point | `x` = northing, `y` = easting | `x` = easting, `y` = northing |
+  |---|---:|---:|
+  | Śnieżka summit (1 603 m) | **1 602.5 m** | 812.3 m (a different place) |
+  | Białowieża | **153.8 m** | 0 (the Baltic, outside the model) |
+  | Warsaw, Palace of Culture | **116.8 m** | 17.5 m |
 - **Topographical Precision:** Across all LOD levels (`LOD1`, `LOD2`) and years (`2019`–`2024`), the base elevation of building models derived from Geoportal CityGML files matches official GUGiK NMT terrain elevations within **10 cm to 50 cm** (average delta = **0.33 m**).
 - **Coordinate Reference Systems:** Certain county datasets are published in PL-2000 (EPSG:2176–2179) or UTM zones ($Y > 1,000,000\text{ m}$). Converting 2D coordinates to EPSG:2180 via `DiGi.GIS.Convert.ToEPSG2180` before querying `ElevationAsync` resolves out-of-bounds elevation queries.
 
