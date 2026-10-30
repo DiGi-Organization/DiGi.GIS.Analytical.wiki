@@ -3,6 +3,9 @@ Spatial and topographical analysis algorithms applied to geographic coordinates,
 * **Target Framework:** `netstandard2.0`
 * **Performance & Verification:** [Benchmark](Benchmark)
 
+## 📖 Guides
+* [Usage Profile Assignment](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Usage-Profile-Assignment) — how a BDOT10k building is mapped to a usage type and given its internal condition, the fallback, and where occupancy and the year built come from.
+
 ### 🔗 Dependencies
 *   [DiGi.Analytical](https://github.com/DiGi-Organization/DiGi.Analytical/wiki)
 *   [DiGi.CityGML](https://github.com/DiGi-Organization/DiGi.CityGML/wiki)
