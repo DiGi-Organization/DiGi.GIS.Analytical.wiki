@@ -5,6 +5,7 @@ Spatial and topographical analysis algorithms applied to geographic coordinates,
 
 ## 📖 Guides
 * [Usage Profile Assignment](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Usage-Profile-Assignment) — how a BDOT10k building is mapped to a usage type and given its internal condition, the fallback, and where occupancy and the year built come from.
+* [Opening Sizes](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Opening-Sizes) — window and door sizes per period and building type; `Query.BuildingType(building2D, partyWalls)` gives a BDOT10k building its TABULA building type (single-family, terraced with party walls, multi-family, apartment block from 5 storeys).
 
 ### 🔗 Dependencies
 *   [DiGi.Analytical](https://github.com/DiGi-Organization/DiGi.Analytical/wiki)
