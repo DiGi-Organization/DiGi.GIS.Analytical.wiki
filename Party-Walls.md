@@ -76,15 +76,30 @@ The shape class is `calculated_building_shape`, with its values as stored ("Circ
   - 54 share over 90 % of their gross wall area, mostly buildings enclosed by others.
   - In 5 the party area exceeds the gross sum and is capped in the statistics.
 
-### Caveat: neighbours with no stored model
+### The run
 
-A touching neighbour with no stored building model is found, but its shared wall cannot be measured, so the shares above are a **lower bound**. The run log counts these neighbours as `MissingNeighbourModelCount` in its final "party walls" line.
+The run log is on the database server, 2026-10-31. The run went from 10:32 to 13:41, about 3 h 9 min, with no warnings or errors.
 
-| Counter | Value |
-|---|---|
-| `PartyWallBuildingCount` | *from the run log* |
-| `MissingNeighbourModelCount` | *from the run log* |
-| `PartyWallFailedBatchCount` | *from the run log* |
+| Counter | Value | Meaning |
+|---|---|---|
+| Counties | 4 processed, 0 failed | scope 46769, 49654, 53477, 55417; skip completed false; party walls on within 0.2 m |
+| Models / rows | 318 587 / 318 587 | 0 degenerate, 0 failed |
+| `PartyWallBuildingCount` | **112 240** | buildings sharing a wall. This matches the count read through the API exactly. |
+| `MissingNeighbourModelCount` | **0** | every touching neighbour has a stored model, so no shared wall went unmeasured |
+| `PartyWallFailedBatchCount` | **0** | every batch was measured |
+| `OpenEnvelopeCount` | 12 507 (3.9 %) | models whose external envelope does not close. Their sector values, and the outward-normal test of party wall detection, may rest on an arbitrary face side, so their party walls are the least certain. |
+| `SkippedComponentCount` | 312 676 | components with no definable sector (a wall with a vertical normal). Skipped, not failed. |
+
+With no missing neighbour models and no failed batches, the shares above are **complete within the detection tolerances** (0.2 m, 5°, 0.1 m²). They are not a lower bound. The only uncertainty left is the 3.9 % of models with open envelopes.
+
+| County (id) | Duration | Open envelopes |
+|---|---|---|
+| 1414 nowodworski (46769) | 5 min | 580 |
+| 1420 płoński (49654) | 8 min | 568 |
+| 1432 warszawski zachodni (53477) | 13 min | 1 799 |
+| 1465 m.st. Warszawa (55417) | 2 h 44 min | 9 560 |
+
+Warsaw took 87 % of the run time for 49 % of the buildings. Its dense blocks mean more neighbours per batch.
 
 ## Related
 
