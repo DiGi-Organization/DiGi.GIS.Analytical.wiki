@@ -5,7 +5,7 @@
 - **Inputs:**
   - the model, which should already have its party walls split;
   - the `Building2D`;
-  - an `OpeningGenerationInput`: year built and its source, address point, climate zone, panel system and options;
+  - an `OpeningGenerationInput`: year built and its source, address point, climate zone, panel system, options and roads (optional);
   - optionally, the neighbouring building models, measured against under § 271 and § 13;
   - optionally, the construction library and the opening-size library.
 - **Outputs:**
@@ -18,7 +18,7 @@ This page is the reference for what the tool does, what it relies on and where i
 |---|---|---|---|
 | A | [#8](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/8) | core generator: regime, sizes, room mix, daylight ratio, sill / strip / corner rules, A0max, party walls skipped, doors, constructions, traceability, result | implemented (DiGi.GIS.Analytical 0.8.8) |
 | B | [#9](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/9) | neighbour rules: § 271 fire separation, § 13 daylight obstruction | implemented (DiGi.GIS.Analytical 0.8.8) |
-| C | [#10](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/10) | road context: § 12 ust. 10 road frontage, corner buildings, frontage lines | planned |
+| C | [#10](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/10) | road context: § 12 ust. 10 road frontage, corner buildings, frontage lines | implemented (DiGi.GIS.Analytical 0.8.8) |
 | D | [#11](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/11) | envelope constructions from the same library set | planned |
 
 ## Rules
@@ -38,6 +38,8 @@ Phase A read every rule it codes in the Dz.U. texts of ISAP on 2026-11-01. The a
 - Dz.U. 1928 nr 23 poz. 202, the 1928 regulation. The regimes are those of `Query.BuildingRegulation(year, designLag)` (`DiGi.Analytical.Building.Regulation`), selected by **year built − 2 years** (the design lag).
 
 Phase B read § 209 ust. 1 (the ZL / IN / PM kinds), § 213 (the exemptions from the fire-resistance classes), § 271 and § 13 in full, all of the same consolidated text, in ISAP on 2026-11-01.
+
+Phase C read § 12 ust. 10 on 2026-11-01 in the Dziennik Ustaw text: the wording in force is the one added by the amendment of 27 October 2023 (Dz.U. 2023 poz. 2442), which extended the exemption to a publicly accessible square. ISAP's web interface presents a human-verification step and its own banner directs machine access to `api.sejm.gov.pl` / `eli.gov.pl`, from where the consolidated text (Dz.U. 2022 poz. 1225) and the amendment were read.
 
 ### Phase A
 
@@ -60,15 +62,17 @@ Phase B read § 209 ust. 1 (the ZL / IN / PM kinds), § 213 (the exemptions from
 
 ### Phase C
 
-| Rule | Source | Value | Status |
-|---|---|---|---|
-| Plot-boundary distance does not apply on road frontage | § 12 ust. 10 WT 2002 | A wall whose facing 4 m strip reaches a road polyline is reported as road frontage. | ⚠️ |
+| Rule | Source | Value | Status | Option |
+|---|---|---|---|---|
+| Plot-boundary distance does not apply on road frontage | § 12 ust. 10 WT 2002, in the wording added by Dz.U. 2023 poz. 2442: the distances of ust. 1–9 are not required when the neighbouring plot is a road plot or a publicly accessible square | A wall whose facing strip up to 4 m (the § 12 ust. 1 pkt 1 distance for a wall turned towards the boundary with windows) reaches a road polyline on the outward side and between its ends is reported as `RoadFrontage`, when nothing else restricts it. The polyline stands in for the neighbouring plot: no parcel data reaches the generator, and a publicly accessible square has no data source, so only roads are probed. | ✅ | `RoadFrontageDistance` |
+| Street-façade weight on every road frontage | decided (roads never choose the entrance - DiGi.Test#7 found road proximity no better than chance) | A corner building with two road-frontage walls gets `StreetFacadeWeights` on both; the entrance stays on the address-point wall. With no roads the run is identical to a run without the input. | decision, weight `DEFAULT` | `StreetFacadeWeights` |
+| Frontage line (*pierzeja*) | decided (reported only, changes no placement) | A road-frontage wall whose line also carries the walls of other buildings along the same road, with setbacks within the tolerance, is reported as a frontage line on the subject's walls under a key derived from the geometry alone; a line qualifies from `FrontageLineMinimumFronts` distinct fronts. | decision, tolerances `DEFAULT` | `FrontageLineSetbackTolerance`, `FrontageLineMinimumFronts` |
 
 ### Not checked
 
 | Rule | Why |
 |---|---|
-| § 12 plot-boundary distances (4 m with openings, 3 m blank, 5 m for multi-family above 4 storeys; § 12 ust. 1a, ust. 4) | There is no parcel data in the workspace. It needs EGiB / ULDK parcels, a separate follow-up. |
+| § 12 plot-boundary distances (4 m with openings, 3 m blank, 5 m for multi-family above 4 storeys; § 12 ust. 1a, ust. 4) | There is no parcel data in the workspace. It needs EGiB / ULDK parcels, a separate follow-up. Phase C reports where § 12 does **not** apply (road frontage under ust. 10), but it never enforces a distance. |
 | § 60 sunlight (3 h on the equinoxes) | It is a check through DiGi.Solar, not a generation rule. |
 
 ## Defaults, decided not cited
@@ -82,7 +86,9 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
 | Corner margin: the smallest distance from a wall end to a window | 0.5 m | façade imagery |
 | Minimum pier: the smallest wall between two windows | 0.5 m | façade imagery |
 | Staircase spacing: the façade length per staircase of a multi-family building | 15 m | estate plans, staircase door counts from imagery |
-| `StreetFacadeWeight`: the weight of the front wall when windows are distributed | 1.5 for multi-family buildings before 1945 (frontage blocks); 1.3 for single-family buildings from 1990; 1.0 otherwise, including 1960–1990 panel blocks | the share of windows on the front from imagery |
+| `StreetFacadeWeight`: the weight of the front wall and of every road-frontage wall when windows are distributed | 1.5 for multi-family buildings before 1945 (frontage blocks); 1.3 for single-family buildings from 1990; 1.0 otherwise, including 1960–1990 panel blocks | the share of windows on the front from imagery |
+| `FrontageLineSetbackTolerance`: the setback difference two aligned fronts still share | 1.0 m | frontage rows measured off BDOT10k streets |
+| `FrontageLineMinimumFronts`: the distinct fronts an alignment needs to be reported as a frontage line | 3 | historic frontage rows in the stock |
 | Head clearance: the smallest distance from a window head to the storey top | 0.30 m | the #6 storey heights and window heights |
 | Storey band check: the range outside which a band is reported as a mismatch | below 2.2 m, or above 1.5 × the set's storey height | building surveys |
 
@@ -114,7 +120,7 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
 | Limit | Effect |
 |---|---|
 | No rooms: one space per storey | The room mix places window sizes in a fixed pattern, not per real room. Bathrooms and kitchens are not where the plan has them. |
-| No plot boundaries | § 12 is not checked: a window may sit closer than 4 m to a boundary. |
+| No plot boundaries | § 12 distances are not enforced: a window may sit closer than 4 m to a boundary. Road frontage (§ 12 ust. 10) is reported, but only where the caller passes roads. |
 | No balcony doors in the mix | Multi-family façades from 1946 have no balcony doors yet. The glazing is all windows. |
 | No roof windows | Attics lit through the roof get nothing. The top storey of a pitched-roof house may be under-glazed. |
 | No basements or attics as storeys | A cellar or an attic in a CityGML model is not a band of its own. |
@@ -134,7 +140,7 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
    - The windows are interleaved by largest remainder (for example L K L B L K …).
 3. **A0max.** Where it applies, the window sequence is cut from the end until the frame area of all storeys fits.
 4. **Distribution.**
-   - The allowed walls get the windows in proportion to their free length × weight, by largest remainder.
+   - The allowed walls get the windows in proportion to their free length × weight, by largest remainder; the weight is the street-façade weight of the front wall and of every road-frontage wall (phase C).
    - The free length is the wall less 2 × corner margin, less the door slots on the front wall.
    - A wall that cannot take its share passes the rest to the heaviest walls with room.
 5. **Spacing.**
@@ -160,7 +166,8 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
   - `StoreySource`, and `StoreyHeightMismatch` where it applies.
 
   A shortfall is a finding, not an error: in a dense historic block the rules can make 1:8 impossible.
-- **Per wall:** the restriction (`None`, `PartyWall`, `TooShort`, `NotExternal`, `FireSeparation`, `Obstruction`; phase C adds `RoadFrontage`).
+- **Per wall:** the restriction (`None`, `PartyWall`, `TooShort`, `NotExternal`, `FireSeparation`, `Obstruction`, `RoadFrontage`).
+- **Frontage lines:** the frontage-line key of each wall of an aligned row along a road (`FrontageLines`), or null when none qualifies. Reported only, it changes no placement.
 - **Doors:** the front wall and the rule that chose it (`AddressPoint` or `LongestEdge`), each door below the § 62 minimum, and windows dropped by `IsValidHost`.
 
 Every generated opening carries `OpeningParameter` values: `BuildingRegulation`, `YearBuiltSource`, `ConstructionFlavour`, `OpeningKind`, `RoomUse` and `GeneratedBy`. So a run can be traced and redone when a user year arrives.
