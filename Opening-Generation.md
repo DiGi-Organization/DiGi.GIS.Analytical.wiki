@@ -6,6 +6,7 @@
   - the model, which should already have its party walls split;
   - the `Building2D`;
   - an `OpeningGenerationInput`: year built and its source, address point, climate zone, panel system and options;
+  - optionally, the neighbouring building models, measured against under § 271 and § 13;
   - optionally, the construction library and the opening-size library.
 - **Outputs:**
   - windows and doors hosted on the model's walls, each with its own construction;
@@ -16,7 +17,7 @@ This page is the reference for what the tool does, what it relies on and where i
 | Phase | Issue | Scope | Status |
 |---|---|---|---|
 | A | [#8](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/8) | core generator: regime, sizes, room mix, daylight ratio, sill / strip / corner rules, A0max, party walls skipped, doors, constructions, traceability, result | implemented (DiGi.GIS.Analytical 0.8.8) |
-| B | [#9](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/9) | neighbour rules: § 271 fire separation, § 13 daylight obstruction | planned |
+| B | [#9](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/9) | neighbour rules: § 271 fire separation, § 13 daylight obstruction | implemented (DiGi.GIS.Analytical 0.8.8) |
 | C | [#10](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/10) | road context: § 12 ust. 10 road frontage, corner buildings, frontage lines | planned |
 | D | [#11](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/11) | envelope constructions from the same library set | planned |
 
@@ -36,6 +37,8 @@ Phase A read every rule it codes in the Dz.U. texts of ISAP on 2026-11-01. The a
 - Dz.U. 1980 nr 17 poz. 62, the conditions of 1980;
 - Dz.U. 1928 nr 23 poz. 202, the 1928 regulation. The regimes are those of `Query.BuildingRegulation(year, designLag)` (`DiGi.Analytical.Building.Regulation`), selected by **year built − 2 years** (the design lag).
 
+Phase B read § 209 ust. 1 (the ZL / IN / PM kinds), § 213 (the exemptions from the fire-resistance classes), § 271 and § 13 in full, all of the same consolidated text, in ISAP on 2026-11-01.
+
 ### Phase A
 
 | Rule | Source | Value by regime | Status | Option |
@@ -52,8 +55,8 @@ Phase A read every rule it codes in the Dz.U. texts of ISAP on 2026-11-01. The a
 
 | Rule | Source | Value | Status | Option |
 |---|---|---|---|---|
-| Fire separation between buildings | § 271 WT 2002 | ZL / IN / PM with Q ≤ 1000: 8 m; PM 1000–4000: 15 m; PM > 4000: 20 m. +50 % / +100 % when one / both walls or roofs spread fire; −25 % when the facing walls have no openings. Walls at 60–120° take half the strip; at ≥ 120° the rule does not apply. A wall that fails gets no openings. | ⚠️ (the § 213 scope and the single-family exceptions are to verify) | fire distance table |
-| Daylight obstruction | § 13 WT 2002 | A 60° horizontal sector from the inner wall face on the window axis. No obstruction closer than its height above the lowest sill (capped at 35 m), or 35 m when taller. Masts and chimneys ≤ 3 m wide: ≥ 10 m. Inner-city development halves the distances. A wall that fails gets no windows of rooms for people. | ⚠️ | § 13 angle, cap, inner-city factor |
+| Fire separation between buildings | § 271 WT 2002 (ust. 1 table, ust. 2 spread, ust. 9 no openings, ust. 11–12 angle) | The required distance is the **larger** of the two buildings' table values: ZL, IN and PM at Q ≤ 1000 MJ/m²: 8 m; PM at 1000 < Q ≤ 4000: 15 m; PM at Q > 4000: 20 m. The kind comes from `Query.FireClass(BuildingGeneralFunction?)` per § 209 ust. 1 - residential, office, commercial, education, healthcare, transport and other non-residential are ZL; agricultural production, industrial, tanks/silos/storage are PM - and PM takes its row from `FireSeparationHeatRelease` (null keeps it at Q ≤ 1000; a building of unknown kind follows a stated Q too). × 1.5 / × 2.0 when one / both buildings spread fire, marked by `BuildingModelParameter.FireSpreading` - the stock data carries no fire-resistance or construction data, so the E-class precondition of ust. 1, ust. 3 explosion rooms, ust. 4–5 E-class coverage and ust. 6–7 sprinklers are not modelled. × 0.75 when the facing walls carry no openings and neither building spreads fire (ust. 9; § 213 membership and explosion rooms not modelled, the walls read as given, before the subject's own openings are placed). Angle between the wall planes read on the side of the gap from the outward normals: parallel facing walls take the full strip, 60–120° halves it, ≥ 120° does not apply - applied to the distance, since ust. 10's strip cannot be evaluated without fire-resistance data. A wall that fails gets no openings, doors included (`FireSeparation`). | ✅ | `FireSeparationDistances`, `FireSeparationDistancePMMid`, `FireSeparationDistancePMHigh`, `FireSeparationHeatRelease`, `FireSeparationSpreadFactor_OneSide`, `FireSeparationSpreadFactor_BothSides`, `FireSeparationNoOpeningsFactor`, `FireSeparationHalfStripAngle`, `FireSeparationNoApplyAngle`, `BuildingModelParameter.FireSpreading` |
+| Daylight obstruction | § 13 WT 2002 (ust. 1 sector, ust. 2 height of shading, ust. 3 slender, ust. 4 inner city) | A 60° horizontal sector from the wall line on each window axis - both usable ends, the midpoint and the axis nearest each neighbour. No obstructing part of the same building or other object closer than its height of shading: the obstructing top above the assumed lowest window sill (`SillHeight`), capped at 35 m; a mast, chimney or other object of obstructing width ≤ 3 m measured parallel to the wall answers to 10 m when that is the smaller requirement (ust. 3, without limit on its height). In inner-city development (`ObstructionInnerCityFactor` = 0.5, per the § 3 pkt 1 definition, decided by the caller from the local plan) the distances halve. Distances are measured from the wall plane, the stricter side of a wall with thickness. A wall that fails gets no windows of rooms for people (`Obstruction`); its entrance door and staircase window stay allowed. | ✅ | `ObstructionSectorAngle`, `ObstructionMaxDistance`, `ObstructionSlenderWidth`, `ObstructionSlenderDistance`, `ObstructionInnerCityFactor` |
 
 ### Phase C
 
@@ -157,7 +160,7 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
   - `StoreySource`, and `StoreyHeightMismatch` where it applies.
 
   A shortfall is a finding, not an error: in a dense historic block the rules can make 1:8 impossible.
-- **Per wall:** the restriction (`None`, `PartyWall`, `TooShort`, `NotExternal`; phases B and C add `FireSeparation`, `Obstruction` and `RoadFrontage`).
+- **Per wall:** the restriction (`None`, `PartyWall`, `TooShort`, `NotExternal`, `FireSeparation`, `Obstruction`; phase C adds `RoadFrontage`).
 - **Doors:** the front wall and the rule that chose it (`AddressPoint` or `LongestEdge`), each door below the § 62 minimum, and windows dropped by `IsValidHost`.
 
 Every generated opening carries `OpeningParameter` values: `BuildingRegulation`, `YearBuiltSource`, `ConstructionFlavour`, `OpeningKind`, `RoomUse` and `GeneratedBy`. So a run can be traced and redone when a user year arrives.
