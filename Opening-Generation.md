@@ -1,6 +1,6 @@
 # Opening Generation
 
-`Modify.GenerateOpenings` (DiGi.GIS.Analytical) places windows and doors on a `BuildingModel` from the BDOT10k data of its building. It follows the Polish rules of the building's period (DiGi-Organization/DiGi.GIS.Analytical#2).
+`Modify.GenerateOpenings` (DiGi.GIS.Analytical) places windows and doors on a `BuildingModel` from the BDOT10k data of its building. It follows the Polish rules of the building's period (DiGi-Organization/DiGi.GIS.Analytical#2, tracking).
 
 - **Inputs:**
   - the model, which should already have its party walls split;
@@ -15,10 +15,10 @@ This page is the reference for what the tool does, what it relies on and where i
 
 | Phase | Issue | Scope | Status |
 |---|---|---|---|
-| A | #2 A (sub-issue) | core generator: regime, sizes, room mix, daylight ratio, sill / strip / corner rules, A0max, party walls skipped, doors, constructions, traceability, result | implemented (DiGi.GIS.Analytical 0.8.8) |
-| B | #2 B | neighbour rules: § 271 fire separation, § 13 daylight obstruction | planned |
-| C | #2 C | road context: § 12 ust. 10 road frontage, corner buildings, frontage lines | planned |
-| D | #2 D | envelope constructions from the same library set | planned |
+| A | [#8](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/8) | core generator: regime, sizes, room mix, daylight ratio, sill / strip / corner rules, A0max, party walls skipped, doors, constructions, traceability, result | implemented (DiGi.GIS.Analytical 0.8.8) |
+| B | [#9](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/9) | neighbour rules: § 271 fire separation, § 13 daylight obstruction | planned |
+| C | [#10](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/10) | road context: § 12 ust. 10 road frontage, corner buildings, frontage lines | planned |
+| D | [#11](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/11) | envelope constructions from the same library set | planned |
 
 ## Rules
 
