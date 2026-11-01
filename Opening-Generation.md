@@ -11,11 +11,11 @@
   - windows and doors hosted on the model's walls, each with its own construction;
   - an `OpeningGenerationResult` that reports what was placed and what could not be.
 
-This page is the reference for what the tool does, what it relies on and where it stops. Each phase updates its rows when it lands. It was written on 2026-11-01, before any of the code.
+This page is the reference for what the tool does, what it relies on and where it stops. Each phase updates its rows when it lands. It was written on 2026-11-01 before the code, and updated the same day when phase A was implemented and its rules were read in ISAP.
 
 | Phase | Issue | Scope | Status |
 |---|---|---|---|
-| A | #2 A (sub-issue) | core generator: regime, sizes, room mix, daylight ratio, sill / strip / corner rules, A0max, party walls skipped, doors, constructions, traceability, result | planned |
+| A | #2 A (sub-issue) | core generator: regime, sizes, room mix, daylight ratio, sill / strip / corner rules, A0max, party walls skipped, doors, constructions, traceability, result | implemented (DiGi.GIS.Analytical 0.8.8) |
 | B | #2 B | neighbour rules: § 271 fire separation, § 13 daylight obstruction | planned |
 | C | #2 C | road context: § 12 ust. 10 road frontage, corner buildings, frontage lines | planned |
 | D | #2 D | envelope constructions from the same library set | planned |
@@ -27,17 +27,24 @@ Status legend:
 - ⚠️ means it comes from a secondary source quoting the text, not yet read in ISAP;
 - `DEFAULT` means a decided value with no source, to be calibrated.
 
-Phase A reads every ⚠️ rule it codes in ISAP and re-marks it here. The regimes are those of `Query.BuildingRegulation(year, designLag)` (`DiGi.Analytical.Building.Regulation`), selected by **year built − 2 years** (the design lag).
+Phase A read every rule it codes in the Dz.U. texts of ISAP on 2026-11-01. The acts read were:
+
+- Dz.U. 2022 poz. 1225, the consolidated technical conditions of 2002;
+- Dz.U. 2002 nr 75 poz. 690, the original conditions;
+- the amendments Dz.U. 2008 nr 201 poz. 1238, Dz.U. 2013 poz. 926 and Dz.U. 2017 poz. 2285;
+- Dz.U. 1995 nr 10 poz. 46, the conditions of 1994;
+- Dz.U. 1980 nr 17 poz. 62, the conditions of 1980;
+- Dz.U. 1928 nr 23 poz. 202, the 1928 regulation. The regimes are those of `Query.BuildingRegulation(year, designLag)` (`DiGi.Analytical.Building.Regulation`), selected by **year built − 2 years** (the design lag).
 
 ### Phase A
 
 | Rule | Source | Value by regime | Status | Option |
 |---|---|---|---|---|
-| Daylight ratio: glazed area (in the clear of frames) to floor area of rooms for people | § 57 ust. 2 WT 2002; 1928 regulation (Dz.U. 1928 nr 23 poz. 202) | before 1928 and 1928: 1:10; 1961 and 1980: 1:8 (assumed); 1994: 1:8; WT 2002 onwards: 1:8, and 1:12 for other rooms needing daylight | 1928 ⚠️, 1961 / 1980 `DEFAULT`, 1994 ⚠️, WT 2002+ ⚠️ | `DaylightRatio` |
-| Maximum glazed area for energy: A0max = 0.15 · Az + 0.03 · Aw. Az is the floor area within 5 m of the external walls, Aw the rest. | annex 2 pt 2.1 WT 2002, from the 2008 amendment | WT 2009 onwards; whether the 2014 / 2017 / 2021 stages keep it is to verify. Not applied before 2009. | ⚠️ | `MaximumGlazedArea` (on / off) |
-| Window sill: inner sill above the floor | WT 2002, Dział VII (the paragraph is to verify) | ≥ 0.85 m, or ≥ 1.1 m more than 25 m above ground; the ground storey and loggias are exempt. The same values are assumed before 2002. | WT 2002+ ⚠️, earlier `DEFAULT` | `SillHeight`, `HighSillHeight`, `HighSillElevation` |
-| Interstorey strip between openings on consecutive storeys | § 223, § 224 WT 2002 | ≥ 0.8 m, or a projection whose depth + height ≥ 0.8 m; ≥ 1.2 m for PM with Q > 1000 MJ/m². The same 0.8 m is assumed before 2002. | WT 2002+ ⚠️, earlier `DEFAULT` | `InterstoreyStrip` |
-| Entrance door, clear size | § 62 WT 2002 | ≥ 0.9 × 2.0 m; the main leaf of a double door ≥ 0.9 m. Reported, not enforced, for sets before 2003. | ⚠️ | `DoorMinimumWidth`, `DoorMinimumHeight` |
+| Daylight ratio: glazed area (in the clear of frames) to floor area of rooms for people | § 57 ust. 2 WT 2002 and WT 1994; 1928 regulation ("at least one tenth of the floor area of the dwelling") | before 1928 and 1928: 1:10; 1961 and 1980: 1:8 (assumed); 1994 onwards: 1:8, and 1:12 for other rooms needing daylight (not used, as there are no rooms) | 1928 ✅, 1961 / 1980 `DEFAULT` (the 1980 text gives no ratio), 1994 ✅, WT 2002+ ✅ | `DaylightRatio` |
+| Maximum glazed area for energy: A0max = 0.15 · Az + 0.03 · Aw, by modular (frame outline) dimensions. Az is the horizontal projection of all above-ground storeys within 5 m of the external walls, Aw the rest. | annex 2 pt 2.1.1 | Applies only to windows whose U is at least a threshold, and only to some buildings. **WT 2002 (from 2002-12-16):** single-family buildings, windows of U ≥ 2.0. **WT 2009:** residential and collective-residence buildings, U ≥ 1.5. **WT 2014:** residential, U ≥ 0.9. **From 2018-01-01:** none; the annex was replaced (Dz.U. 2017 poz. 2285) without it, so the 2017 stage is taken as having none. Not applied before 2002. The TABULA windows of 2003 onwards (U 1.1–1.5) fall below the thresholds, so the limit bites only with the `Regulation` flavour. | ✅ | `MaximumGlazedAreaThermalTransmittance`, `MaximumGlazedAreaSingleFamilyOnly` |
+| Window sill: inner sill above the floor | § 301 WT 2002; the same rule in WT 1994; § 63–64 WT 1980 | ≥ 0.85 m, or ≥ 1.1 m more than 25 m above ground. The ground storey (*przyziemie*) and loggias are exempt, so the ground storey takes the size's own sill. WT 1980: 0.85 m, and above 25 m a guard to 1.1 m. Assumed before 1980. | 1980 / 1994 / 2002 ✅, earlier `DEFAULT` | `SillHeight`, `HighSillHeight`, `HighSillElevation` |
+| Interstorey strip between openings on consecutive storeys | § 223, § 224 WT 2002 | ≥ 0.8 m in a multi-storey building, or a projection of ≥ 0.5 m, or projection + height ≥ 0.8 m. ≥ 1.2 m above a PM zone with Q > 1000 MJ/m² (not modelled, as the buildings are residential). The same 0.8 m is assumed before 2002. | WT 2002+ ✅, earlier `DEFAULT` | `InterstoreyStrip` |
+| Entrance door, clear size (in the clear of the frame) | § 62 ust. 1 WT 2002; WT 1994 § 62 sets the 0.9 m width | ≥ 0.9 × 2.0 m; the main leaf of a double door ≥ 0.9 m. Reported, not resized. | ✅ | `DoorMinimumWidth`, `DoorMinimumHeight` |
 | Window and door sizes, pane layouts, storey height, façade module | `Create.OpeningSizeLibrary_PL` (DiGi.GIS.Analytical#6, [Opening Sizes](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Opening-Sizes)) | per date range × building type × panel system | as the library tags them | the library |
 | Window and door thermal values (U, g, τv) | `Query.EmbeddedConstructionLibrary_PL` (DiGi.Analytical#15, #17, [Construction Library](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Construction-Library)) | `TypicalAsBuilt` by year built (the default), or `Regulation` by design date. A missing role falls back to `TypicalAsBuilt`. | as the library tags them | `ConstructionFlavour`, `DesignLag` |
 
@@ -74,6 +81,7 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
 | Staircase spacing: the façade length per staircase of a multi-family building | 15 m | estate plans, staircase door counts from imagery |
 | `StreetFacadeWeight`: the weight of the front wall when windows are distributed | 1.5 for multi-family buildings before 1945 (frontage blocks); 1.3 for single-family buildings from 1990; 1.0 otherwise, including 1960–1990 panel blocks | the share of windows on the front from imagery |
 | Head clearance: the smallest distance from a window head to the storey top | 0.30 m | the #6 storey heights and window heights |
+| Storey band check: the range outside which a band is reported as a mismatch | below 2.2 m, or above 1.5 × the set's storey height | building surveys |
 
 ## Constraints: what the input must be
 
@@ -89,9 +97,10 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
 
   Why: the CityGML path returns a model **unsplit** (one space, full-height walls) when its derived storey height is below `StoreyHeight.Min`, and it may recut a residential model to a different count than `Building2D.Storeys`. The extruded path raises `Storeys = 0` to one storey.
   - A band lower than 2.2 m, or higher than 1.5 × the set's storey height, is reported as `StoreyHeightMismatch` and still used.
-  - A window whose head would not clear the band top − 0.30 m falls back to the next lower size of the same room use. If none fits, it is not placed, and it counts in the band's shortfall.
+  - A window whose head would not clear the band top − 0.30 m falls back to the tallest narrower window size of the set that fits, centred in the same slot. If none fits, it is not placed, and it counts in the band's shortfall.
   - Every band uses the same positions along a wall, so windows stack.
-- **Year built.** A user year wins over a predicted one, and the source is stored on every opening. A missing year gives regime `Undefined` and today's `TypicalAsBuilt` set; the result says so.
+- **Year built.** The caller passes the year and its source (`DiGi.GIS.Enums.YearBuiltSource`: `User`, `Prediction`, `Other`). A user year should win over a predicted one. The source is stored on every opening, or `None` when no year is known. A missing year gives regime `Undefined` and the latest sets (TABULA's period from 2009).
+- **Successor regulation.** On 2026-11-01, ISAP lists the consolidated technical conditions (Dz.U. 2022 poz. 1225) as deemed repealed, changed 2026-09-21. Art. 102a–102c of Prawo budowlane allow the old rules for 18 months from 2026-09-20. `BuildingRegulation` has no value for the successor yet, so a building designed under it is treated as `PL_WT2021`. Follow-up: add the successor regime once its text is read.
 - **Climate zone.** `Undefined`, which takes the zone I–III window limits, until DiGi.GIS.Analytical#7 assigns zones.
 - **Panel system.** W-70 for every 1967–1985 apartment block, until a per-estate choice exists.
 - **Non-residential buildings** take the multi-family sets of their period, as `Query.BuildingType` returns `Undefined` for them.
@@ -112,6 +121,30 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
 | Window U is declared, not size-dependent | Until DiGi.Analytical#19 adds Ug, Uf and Ψg, every window of a set has the library's Uw, whatever its size. |
 | No calibration against façade imagery | The defaults above and the #6 `DEFAULT` sizes are unchecked. |
 | No § 60 sunlight check | A flat may get no direct sun. Check it with DiGi.Solar. |
+
+## How the target and placement are computed (phase A)
+
+1. **Target per storey band** = daylight ratio × habitable floor fraction × **footprint area** (`DiGi.Analytical.Building.Query.Footprints`), as glazed area in the clear of the frames (the pane faces of `Query.Panes`). Every band gets the same target.
+2. **Room mix.**
+   - The target is split over living room, kitchen and bathroom by the shares.
+   - Each share becomes ⌈share × target / pane area of its size⌉ windows.
+   - The windows are interleaved by largest remainder (for example L K L B L K …).
+3. **A0max.** Where it applies, the window sequence is cut from the end until the frame area of all storeys fits.
+4. **Distribution.**
+   - The allowed walls get the windows in proportion to their free length × weight, by largest remainder.
+   - The free length is the wall less 2 × corner margin, less the door slots on the front wall.
+   - A wall that cannot take its share passes the rest to the heaviest walls with room.
+5. **Spacing.**
+   - Windows are spaced evenly in each free interval, at least the minimum pier apart.
+   - In a large-panel set, each window snaps to the nearest grid line of the façade module (the left edge at k × module + 17.5 mm), or the next one, where it stays clear.
+6. **Vertical placement.**
+   - **Ground storey:** the size's own sill.
+   - **Upper storeys:** at least the option sill, or the high sill more than 25 m above the ground storey, and at least the head of the storey below plus the interstorey strip.
+7. **Doors.**
+   - **Single-family and terraced buildings:** one entrance door centred on the front wall.
+   - **Other buildings:** ⌈front length / staircase spacing⌉ staircase entrance doors at equal spacing, with a staircase window above each on every upper storey. These do not count towards the daylight target.
+   - The door slots (± the minimum pier) stay free of room windows on every storey of the front wall.
+8. **Constructions.** One per distinct size, named `<kind> <w>x<h>` (`Regulation.Query.ConstructionName`), carrying the library construction's U, g and τv. Identifiers derive from stable keys, so the same model and input give the same openings.
 
 ## What the result reports
 
