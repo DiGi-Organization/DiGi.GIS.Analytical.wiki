@@ -10,6 +10,7 @@
   - optionally, the construction library and the opening-size library.
 - **Outputs:**
   - windows and doors hosted on the model's walls, each with its own construction;
+  - the envelope components — walls, roofs and floors — with the constructions of the same construction set, unless `AssignEnvelopeConstructions` is off;
   - an `OpeningGenerationResult` that reports what was placed and what could not be.
 
 This page is the reference for what the tool does, what it relies on and where it stops. Each phase updates its rows when it lands. It was written on 2026-11-01 before the code, and updated the same day when phase A was implemented and its rules were read in ISAP.
@@ -19,7 +20,7 @@ This page is the reference for what the tool does, what it relies on and where i
 | A | [#8](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/8) | core generator: regime, sizes, room mix, daylight ratio, sill / strip / corner rules, A0max, party walls skipped, doors, constructions, traceability, result | implemented (DiGi.GIS.Analytical 0.8.8) |
 | B | [#9](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/9) | neighbour rules: § 271 fire separation, § 13 daylight obstruction | implemented (DiGi.GIS.Analytical 0.8.8) |
 | C | [#10](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/10) | road context: § 12 ust. 10 road frontage, corner buildings, frontage lines | implemented (DiGi.GIS.Analytical 0.8.8) |
-| D | [#11](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/11) | envelope constructions from the same library set | planned |
+| D | [#11](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/11) | envelope constructions from the same library set | implemented (DiGi.GIS.Analytical 0.8.8) |
 
 ## Rules
 
@@ -67,6 +68,16 @@ Phase C read § 12 ust. 10 on 2026-11-01 in the Dziennik Ustaw text: the wording
 | Plot-boundary distance does not apply on road frontage | § 12 ust. 10 WT 2002, in the wording added by Dz.U. 2023 poz. 2442: the distances of ust. 1–9 are not required when the neighbouring plot is a road plot or a publicly accessible square | A wall whose facing strip up to 4 m (the § 12 ust. 1 pkt 1 distance for a wall turned towards the boundary with windows) reaches a road polyline on the outward side and between its ends is reported as `RoadFrontage`, when nothing else restricts it. The polyline stands in for the neighbouring plot: no parcel data reaches the generator, and a publicly accessible square has no data source, so only roads are probed. | ✅ | `RoadFrontageDistance` |
 | Street-façade weight on every road frontage | decided (roads never choose the entrance - DiGi.Test#7 found road proximity no better than chance) | A corner building with two road-frontage walls gets `StreetFacadeWeights` on both; the entrance stays on the address-point wall. With no roads the run is identical to a run without the input. | decision, weight `DEFAULT` | `StreetFacadeWeights` |
 | Frontage line (*pierzeja*) | decided (reported only, changes no placement) | A road-frontage wall whose line also carries the walls of other buildings along the same road, with setbacks within the tolerance, is reported as a frontage line on the subject's walls under a key derived from the geometry alone; a line qualifies from `FrontageLineMinimumFronts` distinct fronts. | decision, tolerances `DEFAULT` | `FrontageLineSetbackTolerance`, `FrontageLineMinimumFronts` |
+
+### Phase D
+
+Phase D reads no new rule text: it hands the envelope the constructions of the library the openings already take theirs from (DiGi-Organization/DiGi.Analytical#15, #17).
+
+| Rule | Source | Value | Status | Option |
+|---|---|---|---|---|
+| Envelope constructions come from the openings' construction set | `Query.EmbeddedConstructionLibrary_PL`, the same set as the openings: by year built (`TypicalAsBuilt`) or design date (`Regulation`), a role the chosen flavour lacks falling back to `TypicalAsBuilt` | Per component role: a wall carrying `ComponentParameter.PartyWall` takes `PartyWall`, a wall of the external shell `ExternalWall`, any other wall `InternalWall`; the lowest floor takes `GroundFloor`, or `FloorOverUnheated` when the run's floor boundary is `Cellar` (read from `ConstructionSet.TypologyData` — a `Regulation` set describes no typology, so the `TypicalAsBuilt` set of the same run supplies it); every other floor `IntermediateFloor`. Each distinct construction is imported once with `BuildingModel.Update(ConstructionRelationCluster, IConstruction)` — its layers and materials with it — before it is assigned. | as the library tags them | `AssignEnvelopeConstructions` |
+| Roof by tilt: `FlatRoof` below 5°, `Roof` at or above it | decision, the tilt threshold of `DiGi.GIS.PostgreSQL.Modify.Update_ExternalComponentsArea` | Tilt = angle between the roof's outward shell face normal and the world up axis; a roof the external shell does not carry has no outward normal and is left alone. | decision (5° reused from the area columns) | — |
+| A role the library has no construction for | DiGi-Organization/DiGi.Analytical#18 not landed | `PartyWall`, `InternalWall` and `IntermediateFloor` are absent from every set today: the component is left untouched and reported in `MissingConstructionRoles`, filled when #18 lands. A role missing from both sets of the run, a construction of another kind, or a failed import or assignment is reported the same way. | reported | — |
 
 ### Not checked
 
@@ -167,6 +178,7 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
 
   A shortfall is a finding, not an error: in a dense historic block the rules can make 1:8 impossible.
 - **Per wall:** the restriction (`None`, `PartyWall`, `TooShort`, `NotExternal`, `FireSeparation`, `Obstruction`, `RoadFrontage`).
+- **Envelope:** the components whose role had no construction in the set (`MissingConstructionRoles`), keyed by the component's identifier with the role — today `PartyWall`, `InternalWall` and `IntermediateFloor` until DiGi-Organization/DiGi.Analytical#18 lands. A listed component keeps whatever construction it had; the dictionary is empty when every role was filled and null when `AssignEnvelopeConstructions` was off.
 - **Frontage lines:** the frontage-line key of each wall of an aligned row along a road (`FrontageLines`), or null when none qualifies. Reported only, it changes no placement.
 - **Doors:** the front wall and the rule that chose it (`AddressPoint` or `LongestEdge`), each door below the § 62 minimum, and windows dropped by `IsValidHost`.
 
