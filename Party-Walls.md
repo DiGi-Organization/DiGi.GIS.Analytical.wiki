@@ -105,4 +105,4 @@ Warsaw took 87 % of the run time for 49 % of the buildings. Its dense blocks mea
 
 * [Opening Generation](Opening-Generation): skips every wall carrying `ComponentParameter.PartyWall`, so split party walls before generating openings.
 * [Usage Profile Assignment](Usage-Profile-Assignment): the other per-building inputs of the heat-demand chain.
-* [Construction Library](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Construction-Library): the `PartyWall` role gets a construction for thermal mass in DiGi-Organization/DiGi.Analytical#18. A party wall is adiabatic in the heat-loss area.
+* [Construction Library](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Construction-Library): since library 1.3.0 (DiGi-Organization/DiGi.Analytical#18) the `PartyWall` role has a layered DEFAULT construction for thermal mass, which a party wall now takes. A party wall is adiabatic in the heat-loss area.
