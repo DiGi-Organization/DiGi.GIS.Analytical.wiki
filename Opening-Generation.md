@@ -121,7 +121,7 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
   - Every band uses the same positions along a wall, so windows stack.
 - **Year built.** The caller passes the year and its source (`DiGi.GIS.Enums.YearBuiltSource`: `User`, `Prediction`, `Other`). A user year should win over a predicted one. The source is stored on every opening, or `None` when no year is known. A missing year gives regime `Undefined` and the latest sets (TABULA's period from 2009).
 - **Successor regulation.** On 2026-11-01, ISAP lists the consolidated technical conditions (Dz.U. 2022 poz. 1225) as deemed repealed, changed 2026-09-21. Art. 102a–102c of Prawo budowlane allow the old rules for 18 months from 2026-09-20. `BuildingRegulation` has no value for the successor yet, so a building designed under it is treated as `PL_WT2021`. Follow-up: add the successor regime once its text is read.
-- **Climate zone.** `Undefined`, which takes the zone I–III window limits, until DiGi.GIS.Analytical#7 assigns zones.
+- **Climate zone.** The input's zone when one is given. When it is `Undefined`, the zone of the footprint on the embedded PN-82/B-02403 map ([Climate Zones](Climate-Zones), DiGi.GIS.Analytical#7). A footprint outside the map, such as one in local coordinates, keeps `Undefined`, which takes the zone I–III limits. A batch caller sets the zone on the input from a map read once.
 - **Panel system.** W-70 for every 1967–1985 apartment block, until a per-estate choice exists.
 - **Non-residential buildings** take the multi-family sets of their period, as `Query.BuildingType` returns `Undefined` for them.
 - **Address point.** It is optional. Without one, the front is the longest unrestricted ground-storey wall.
