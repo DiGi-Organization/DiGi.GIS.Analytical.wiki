@@ -80,7 +80,7 @@ Berlin, Vilnius and Lviv give `Undefined` (fact `ClimateZone_Outside`).
 
 Every county part of the production database was classified at an internal point by the fact `ClimateZones_CountyReport` (`[LongFact]`, reads `api.digiproject.uk`). Each row is a county code with the county names filed under it, its number of polygon parts and every zone its parts lie in. No part lies outside the map, so the map covers the country at county level. Counts by zone: I 35, II 87, III 212, IV 38, V 6, and one code split II/III. The table is a convenience: the code uses the map, not the table.
 
-**Data defect found by the report (2026-11-17).** The production `administrative_areal_2d` stores the county nakielski (id 6027) under code `1004`, the code of łęczycki, instead of `0410`. No row carries `0410`. So the API returns 379 county codes, not 380, and row `1004` below mixes the two counties (II for nakielski, III for łęczycki).
+**Data defect found by the report (2026-11-17).** In the production `administrative_areal_2d`, the serialized object of the county part nakielski (id 6027) carries `Code` `1004`, the code of łęczycki, while its `code` column is the correct `0410` ([DiGi.GIS.PostgreSQL#142](https://github.com/DiGi-Organization/DiGi.GIS.PostgreSQL/issues/142)). The report reads the objects, so it counts 379 codes instead of 380, and row `1004` below mixes the two counties: II for nakielski (really `0410`) and III for łęczycki. Lookups keyed by id or by the `code` column are not affected.
 
 | Code | County | Parts | Zone |
 |---|---|---|---|
