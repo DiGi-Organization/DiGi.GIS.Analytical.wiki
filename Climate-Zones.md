@@ -78,9 +78,9 @@ Berlin, Vilnius and Lviv give `Undefined` (fact `ClimateZone_Outside`).
 
 ## County → zone table
 
-Every county part of the production database was classified at an internal point by the fact `ClimateZones_CountyReport` (`[LongFact]`, reads `api.digiproject.uk`). Each row is a county code with the county names filed under it, its number of polygon parts and every zone its parts lie in. No part lies outside the map, so the map covers the country at county level. Counts by zone: I 35, II 87, III 212, IV 38, V 6, and one code split II/III. The table is a convenience: the code uses the map, not the table.
+Every county part of the production database was classified at an internal point by the fact `ClimateZones_CountyReport` (`[LongFact]`, reads `api.digiproject.uk`). Each row is a county code with the county names filed under it, its number of polygon parts and every zone its parts lie in. No part lies outside the map, so the map covers the country at county level. Counts by zone: I 35, II 88, III 213, IV 38, V 6 (380 codes, refreshed 2026-11-17 after DiGi.GIS.PostgreSQL#142). Every code comes out in a single zone. Each part is classified at one internal point, so a county crossed by a zone boundary is listed under the zone of that point. The table is a convenience: the code uses the map, not the table.
 
-**Data defect found by the report (2026-11-17).** In the production `administrative_areal_2d`, the serialized object of the county part nakielski (id 6027) carries `Code` `1004`, the code of łęczycki, while its `code` column is the correct `0410` ([DiGi.GIS.PostgreSQL#142](https://github.com/DiGi-Organization/DiGi.GIS.PostgreSQL/issues/142)). The report reads the objects, so it counts 379 codes instead of 380, and row `1004` below mixes the two counties: II for nakielski (really `0410`) and III for łęczycki. Lookups keyed by id or by the `code` column are not affected.
+**Data defect found and fixed (2026-11-17).** The first run of the report counted 379 codes: the stored object of the county part nakielski (id 6027) carried `Code` `1004`, the code of łęczycki, while its `code` column was `0410`. It was corrected in [DiGi.GIS.PostgreSQL#142](https://github.com/DiGi-Organization/DiGi.GIS.PostgreSQL/issues/142), and the fact now asserts 380 codes, so a repeat would fail it.
 
 | Code | County | Parts | Zone |
 |---|---|---|---|
@@ -123,6 +123,7 @@ Every county part of the production database was classified at an internal point
 | 0407 | inowrocławski | 1 | II |
 | 0408 | lipnowski | 1 | III |
 | 0409 | mogileński | 1 | II |
+| 0410 | nakielski | 1 | II |
 | 0411 | radziejowski | 1 | III |
 | 0412 | rypiński | 1 | III |
 | 0413 | sępoleński | 1 | II |
@@ -177,7 +178,7 @@ Every county part of the production database was classified at an internal point
 | 1001 | bełchatowski | 1 | II |
 | 1002 | kutnowski | 1 | III |
 | 1003 | łaski | 1 | II |
-| 1004 | nakielski / łęczycki | 2 | II, III |
+| 1004 | łęczycki | 1 | III |
 | 1005 | łowicki | 1 | III |
 | 1006 | łódzki wschodni | 1 | III |
 | 1007 | opoczyński | 1 | III |
