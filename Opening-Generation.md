@@ -53,6 +53,7 @@ Phase C read § 12 ust. 10 on 2026-11-01 in the Dziennik Ustaw text: the wording
 | Entrance door, clear size (in the clear of the frame) | § 62 ust. 1 WT 2002; WT 1994 § 62 sets the 0.9 m width | ≥ 0.9 × 2.0 m; the main leaf of a double door ≥ 0.9 m. Reported, not resized. | ✅ | `DoorMinimumWidth`, `DoorMinimumHeight` |
 | Window and door sizes, pane layouts, storey height, façade module | `Create.OpeningSizeLibrary_PL` (DiGi.GIS.Analytical#6, [Opening Sizes](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Opening-Sizes)) | per date range × building type × panel system | as the library tags them | the library |
 | Window and door thermal values (U, g, τv) | `Query.EmbeddedConstructionLibrary_PL` (DiGi.Analytical#15, #17, [Construction Library](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Construction-Library)) | `TypicalAsBuilt` by year built (the default), or `Regulation` by design date. A missing role falls back to `TypicalAsBuilt`. | as the library tags them | `ConstructionFlavour`, `DesignLag` |
+| Year built of a building predicted as 2008, the predictor's first year ([#16](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/16)) | decided: 2008 only bounds the year | 1976 (TABULA period 1967–1985), source `Fallback` | `DEFAULT` | `FallbackYearBuilt` |
 
 ### Phase B
 
@@ -119,7 +120,13 @@ These values have no source. They are set in `Create.OpeningGenerationOptions` a
   - A band lower than 2.2 m, or higher than 1.5 × the set's storey height, is reported as `StoreyHeightMismatch` and still used.
   - A window whose head would not clear the band top − 0.30 m falls back to the tallest narrower window size of the set that fits, centred in the same slot. If none fits, it is not placed, and it counts in the band's shortfall.
   - Every band uses the same positions along a wall, so windows stack.
-- **Year built.** The caller passes the year and its source (`DiGi.GIS.Enums.YearBuiltSource`: `User`, `Prediction`, `Other`). A user year should win over a predicted one. The source is stored on every opening, or `None` when no year is known. A missing year gives regime `Undefined` and the latest sets (TABULA's period from 2009).
+- **Year built.** The caller passes the year and its source (`DiGi.GIS.Enums.YearBuiltSource`: `User`, `Prediction`, `Other`, `Fallback`). A user year should win over a predicted one. The source is stored on every opening, or `None` when no year is known. A missing year gives regime `Undefined` and the latest sets (TABULA's period from 2009).
+- **A prediction of 2008 is not a year built** ([#16](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/issues/16)).
+  - The predictor answers the first year it sees a building, and its imagery starts in 2008 (`GIS.Constants.YearBuiltPrediction.FirstYear`). So a building already standing in 2008 is predicted as 2008, which means "built in 2008 or earlier".
+  - `Query.CalculationYearBuilt` replaces such a prediction with `FallbackYearBuilt` (1976, in TABULA's 1967–1985 period) and source `Fallback`, before the year selects the regime or any set. The result and every opening report the year and source calculated with.
+  - A user year of 2008, a prediction of 2009 or later, and an earlier predicted year (an estimate of the retired regressor) are kept.
+  - The production solve task of DiGi.GIS.PostgreSQL.Energy applies the same query.
+  - 1976 is a decided default. The census period of the building's area is the intended replacement.
 - **Successor regulation.** On 2026-11-01, ISAP lists the consolidated technical conditions (Dz.U. 2022 poz. 1225) as deemed repealed, changed 2026-09-21. Art. 102a–102c of Prawo budowlane allow the old rules for 18 months from 2026-09-20. `BuildingRegulation` has no value for the successor yet, so a building designed under it is treated as `PL_WT2021`. Follow-up: add the successor regime once its text is read.
 - **Climate zone.** The input's zone when one is given. When it is `Undefined`, the zone of the footprint on the embedded PN-82/B-02403 map ([Climate Zones](Climate-Zones), DiGi.GIS.Analytical#7). A footprint outside the map, such as one in local coordinates, keeps `Undefined`, which takes the zone I–III limits. A batch caller sets the zone on the input from a map read once.
 - **Panel system.** W-70 for every 1967–1985 apartment block, until a per-estate choice exists.
