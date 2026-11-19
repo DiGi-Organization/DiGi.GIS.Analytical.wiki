@@ -8,6 +8,16 @@ BuildingHeatDemandResult? result = buildingModel.BuildingHeatDemandResult(
     buildingSolarRadiationResult, weather, heatDemandContext);
 ```
 
+The first five steps below are also available on their own (DiGi-Organization/DiGi.GIS.Analytical#15):
+
+```csharp
+HeatDemandPreparationResult? prepared = buildingModel.HeatDemandPreparationResult(
+    building2D, buildingInformation, heatDemandInput, buildingModels_Neighbour,
+    buildingSolarRadiationResult, weather, heatDemandContext);
+```
+
+`BuildingHeatDemandResult` is exactly that preparation plus the engine: it calls `Create.HeatDemandPreparationResult` and runs `DiGi.Analytical.Building.Energy.Create.HeatDemandResult` on what comes back. The EnergyPlus cross-check (DiGi-Organization/DiGi.EnergyPlus#1) exports the preparation rather than rebuilding the steps, so it cannot drift from the engine.
+
 ## Inputs
 
 | Input | What it holds | Where it comes from |
@@ -23,7 +33,7 @@ BuildingHeatDemandResult? result = buildingModel.BuildingHeatDemandResult(
 
 ## Steps
 
-`Create.BuildingHeatDemandResult` works on a copy of the stored model.
+`Create.HeatDemandPreparationResult` works on a copy of the stored model and returns steps 1 to 5 as a `HeatDemandPreparationResult` (DiGi-Organization/DiGi.GIS.Analytical#15); `Create.BuildingHeatDemandResult` then runs step 6, the engine, on what comes back.
 
 1. **Copy.** The copy is made with the `BuildingModel` copy constructor. A model from `Core.Query.Clone` shares its relations with the original, so the split in step 2 would also split the stored model.
 2. **Party walls.** `Query.PartyWalls` against the neighbours, then `Modify.SplitPartyWalls`. The shared pieces carry `ComponentParameter.PartyWall` and are adiabatic.
@@ -31,6 +41,22 @@ BuildingHeatDemandResult? result = buildingModel.BuildingHeatDemandResult(
 4. **Internal conditions.** `Modify.AssignInternalConditions`, scaled to the occupancy.
 5. **Climate.** `Create.MonthlyClimate` (below).
 6. **Engine.** `DiGi.Analytical.Building.Energy.Create.HeatDemandResult` runs with the `TypologyData` of the TypicalAsBuilt set of the year built. This is `OpeningGenerationResult.TypologyData`: exactly the set the openings and envelope were resolved with, and the TypicalAsBuilt set even when the constructions come from a Regulation set.
+
+## Preparation result
+
+`HeatDemandPreparationResult` carries what the engine ran on (DiGi-Organization/DiGi.GIS.Analytical#15):
+
+| Member | Content |
+|---|---|
+| `BuildingModel` | the prepared copy: party walls split, openings and envelope constructions placed, internal conditions assigned |
+| `OpeningGenerationResult` | what `GenerateOpenings` did: year built and its source, construction set and flavour, `TypologyData` |
+| `MonthlyClimate` | as passed to the engine; null when the weather holds no record - the model, the openings and the internal conditions are still prepared |
+| `ClimateZone` | the zone used: the input's when it names one, else the zone of the footprint |
+| `ConstructionLibraryVersion` | the version of the construction library the constructions were taken from - the context's library, or the embedded one |
+| `MatchedSurfaceCount`, `UnshadedSurfaceCount` | as counted by the monthly climate |
+| `UsageSource` | the usage source of the first space that has one |
+
+`Create.BuildingHeatDemandResult` takes its construction, climate and usage provenance from this preparation; identity, weather and solar provenance still come from its inputs. Every property hands out a copy, so a consumer that prepares its own export never mutates the result it holds.
 
 ## Monthly climate
 
