@@ -1,5 +1,7 @@
 # Heat Demand Assembly
 
+> **End-to-end map:** [Heat Demand Calculation](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Heat-Demand-Calculation) traces every heat-demand value through each step to its code, data source, assumptions and provenance, and defines the identity of a result (method, method version, input variant).
+
 `DiGi.GIS.Analytical.Energy` turns a stored GIS building into the inputs of the heat-demand engine and runs it (DiGi-Organization/DiGi.GIS.Analytical#14). It is part of the Monthly Heat Demand feature tracked by [DiGi.Analytical#10](https://github.com/DiGi-Organization/DiGi.Analytical/issues/10). The engine and its method are described on [Heat Demand](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Heat-Demand).
 
 ```csharp
@@ -55,6 +57,7 @@ HeatDemandPreparationResult? prepared = buildingModel.HeatDemandPreparationResul
 | `ConstructionLibraryVersion` | the version of the construction library the constructions were taken from - the context's library, or the embedded one |
 | `MatchedSurfaceCount`, `UnshadedSurfaceCount` | as counted by the monthly climate |
 | `UsageSource` | the usage source of the first space that has one |
+| `HeatDemandInputVariant` | how the inputs were assembled: `Generated` (DiGi-Organization/DiGi.GIS.Analytical#20) |
 
 `Create.BuildingHeatDemandResult` takes its construction, climate and usage provenance from this preparation; identity, weather and solar provenance still come from its inputs. Every property hands out a copy, so a consumer that prepares its own export never mutates the result it holds.
 
@@ -83,6 +86,7 @@ HeatDemandPreparationResult? prepared = buildingModel.HeatDemandPreparationResul
 | Constructions | construction flavour, construction-library version, construction-set source, building type |
 | Year built | the year and its source |
 | Usage | usage source, a fallback rule included |
+| Input variant | `HeatDemandInputVariant`, taken from the preparation: `Generated`. With the method and version of the nested `HeatDemandResult`, the identity of the result ([Heat Demand Calculation](Heat-Demand-Calculation#identity-method-method-version-input-variant)) |
 | Result | the nested `HeatDemandResult`, which carries its own source per value |
 
 `CreatedAt` is left for the writer to stamp, as for a solar result.

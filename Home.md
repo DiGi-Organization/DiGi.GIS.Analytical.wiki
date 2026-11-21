@@ -4,6 +4,7 @@ Spatial and topographical analysis algorithms applied to geographic coordinates,
 * **Performance & Verification:** [Benchmark](Benchmark)
 
 ## 📖 Guides
+* [Heat Demand Calculation](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Heat-Demand-Calculation) — **start here** for the heat demand: every step from footprint to stored value, mapped to its code member, data source, assumptions and provenance field; the identity of a result (method, method version, input variant) and what is assumed rather than measured.
 * [Usage Profile Assignment](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Usage-Profile-Assignment) — how a BDOT10k building is mapped to a usage type and given its internal condition, the fallback, and where occupancy and the year built come from.
 * [Opening Sizes](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Opening-Sizes) — window and door sizes per period and building type; `Query.BuildingType(building2D, partyWalls)` gives a BDOT10k building its TABULA building type (single-family, terraced with party walls, multi-family, apartment block from 5 storeys).
 * [Party Walls](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Party-Walls): how party walls between adjacent buildings are detected and stored in `building_data`. Includes the share of buildings with party walls and the party share of wall area in the four study counties, by county, shape class and function.

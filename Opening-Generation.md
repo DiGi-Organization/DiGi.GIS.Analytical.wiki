@@ -1,5 +1,7 @@
 # Opening Generation
 
+> **End-to-end map:** [Heat Demand Calculation](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Heat-Demand-Calculation) traces every heat-demand value through each step to its code, data source, assumptions and provenance, and defines the identity of a result (method, method version, input variant).
+
 `Modify.GenerateOpenings` (DiGi.GIS.Analytical) places windows and doors on a `BuildingModel` from the BDOT10k data of its building. It follows the Polish rules of the building's period (DiGi-Organization/DiGi.GIS.Analytical#2, tracking).
 
 - **Inputs:**

@@ -1,5 +1,7 @@
 # Usage Profile Assignment
 
+> **End-to-end map:** [Heat Demand Calculation](https://github.com/DiGi-Organization/DiGi.GIS.Analytical/wiki/Heat-Demand-Calculation) traces every heat-demand value through each step to its code, data source, assumptions and provenance, and defines the identity of a result (method, method version, input variant).
+
 How `DiGi.GIS.Analytical` gives every space of a GIS building model its standard-use internal condition (DiGi-Organization/DiGi.Analytical#9). The values themselves, their sources and the gaps against the Polish standards are on [Usage Profiles](https://github.com/DiGi-Organization/DiGi.Analytical/wiki/Usage-Profiles).
 
 ## Usage
