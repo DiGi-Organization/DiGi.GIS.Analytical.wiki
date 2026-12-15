@@ -13,7 +13,7 @@ All benchmarks live as `[Fact]` tests in the `DiGi.GIS.Analytical.xUnit` test pr
 | CPU | AMD Ryzen 9 9950X, 16 cores / 32 threads (`Environment.ProcessorCount = 32`) |
 | RAM | 61.4 GB |
 | OS | Windows 11 Pro (10.0.26300) |
-| .NET SDK | 10.0.403 |
+| .NET SDK | 11.0.101 |
 | Build config | Release (unless noted) |
 
 Numbers are machine-specific — re-run the benchmarks on your own hardware before drawing conclusions for a different environment.
@@ -132,6 +132,151 @@ Per-dataset × county cells (n = 25, p95 coarse at this size) are in `ElevationB
   | Białowieża | **153.8 m** | 0 (the Baltic, outside the model) |
   | Warsaw, Palace of Culture | **116.8 m** | 17.5 m |
 - **`GetHByPointList`** exists as a batch endpoint (verified live 2026-11-02; would cut the 1,000 requests to ~10) but is **not used** here — the issue scope keeps the benchmark on `GetHByXY` via `Query.ElevationsAsync`. Tracked as a follow-up.
+
+---
+
+## LoD1 vs LoD2 on a common sample — `BuildingModel_LodComparisonBenchmark`
+
+**File:** `Facts/BuildingModelLodComparisonBenchmark.cs`
+
+**Methods Compared:**
+- `DiGi.CityGML.Query.BoundingBox(DiGi.CityGML.Classes.Building)` — `MinZ`/`MaxZ` of each side; the LoD1 block height and both base elevations come from it.
+- `DiGi.Geometry.Spatial.Classes.PolygonalFace3D.GetArea()` — summed over the LoD2 `RoofSurface` faces (roof area) and over the projected footprint faces.
+- `DiGi.Geometry.Spatial.Query.ClosingTolerance(DiGi.Geometry.Spatial.Classes.Polyhedron, System.Collections.Generic.IEnumerable<double>)` with `DiGi.Geometry.Spatial.Classes.Mesh3D.GetVolume()` — LoD2 shell volume: the shell must close on the ladder `[1e-9, 1e-6, 1e-3, 1e-2, 5e-2]` m before its mesh volume is taken.
+- `DiGi.Geometry.Planar.Query.Intersection(DiGi.Geometry.Planar.Classes.PolygonalFace2D, DiGi.Geometry.Planar.Classes.PolygonalFace2D)` — footprint overlap; IoU = |A∩B| / (|A| + |B| − |A∩B|), the union by the area identity.
+- Private helpers of the fact file (`LodComparison_Scalars`, `LodComparison_Footprint`, `LodComparison_Volume`) — the per-side scalar extraction the draw, verify and benchmark facts share: the projected `GroundSurface` as footprint for typed (LoD2) models, otherwise the largest projected face (the untyped LoD1 block).
+
+### Description
+
+The sample is **200 references present in all five Budynki3D releases** (LoD1 2019/2021/2022/2024 and LoD2) of an 8-county panel (`1217`, `1211`, `1801`, `2802`, `1465`, 1261 Kraków, `0464`, `2661` — terrain bands, urban and rural), drawn from the local Geoportal Modele 3D mirror with seed 22: 8 counties × 25 references, each paired against all four LoD1 releases = **800 pairs**. Sampling unit is county → aligned map sheet → reference; a sheet key is the entry file name without its folder, lower-cased (the releases package the same sheet differently — `Modele_3D/` folder in LoD2, lower-case sheet letters in LoD1), only keys present in all five releases are walked, sorted ordinal and seeded-shuffled; candidates accumulate into a pool of 2× quota, and the final 19 residential + 6 non-residential per county are selected from the seeded pool against `building_2d.BuildingGeneralFunction`, read **read-only** through `gis/Building2D/itemsbyreferences` (the 3D comparison itself never touches the WebAPI).
+
+Five facts in the same file: `BuildingModel_LodSample_Draw` (`[LongFact]`, needs `user files/DiGi.GIS.Analytical_LodComparisonBenchmark.conf` with `ModeleDirectory`, plus the WebAPI; without them it returns without asserting) writes `LoDComparisonSample.json`, the census and a diff against the committed fixture; the reviewed fixture is committed to `DiGi.Test/files/LoDComparisonSample.json` (SHA-256 above); `BuildingModel_LodSample_Integrity` guards its structure in every default Short/Medium pass; `BuildingModel_LodSample_Verify` (`[MediumFact]`, conf-guarded) re-parses every stored source and asserts the scalars reproduce; `BuildingModel_LodComparisonBenchmark` (fixture-only, ~190 ms) derives the measures, writes `LoDComparisonBenchmark.tsv` (the publications deliverable) and `LoDComparison_Summary.md`, and pins regression bounds; `BuildingModel_LodMeasures_FixturePair` checks every measure against hand-computed values on a committed fixture pair — one real LoD1 block and one real LoD2 gabled model of the same reference (county 2802, sheet `N-34-52-C-b-4-4`) — plus two synthetic rectangles whose IoU is arithmetic by hand.
+
+Measures per pair, all heights above each model's own base: **block height** = LoD1 `MaxZ − MinZ`; **eaves/ridge** = min/max vertex Z of the LoD2 roof surfaces above the LoD2 base; **volume-equivalent mean height** = LoD2 volume / LoD2 footprint area; the three deltas are block minus each of those. **Roof area**: LoD1 flat roof = its footprint, vs the summed LoD2 roof surfaces (delta and ratio). **Footprint**: IoU and signed area difference from the stored rings. **Base elevation**: `MinZ(LoD1) − MinZ(LoD2)`. A row enters a measure only when the inputs that measure needs are unflagged (`CrsSuspect` excludes everything, `NoRoof` the roof-based measures, `OpenShell`/`ImplausibleVolume` the volume-equivalent height, `DegenerateFootprint` the overlap measures, `IoUFailed` the IoU; `ClassUnknown` is informational) — flagged counts are reported per stratum, never dropped. Statistics per stratum: n, mean, median, SD, min, p05, p95, max, signed mean (bias) with its 95% CI — descriptives only, no p-values.
+
+### Editable Knobs
+
+- `lodComparison_Seed = 22` — the sample seed (the issue number; changing it draws a different sample).
+- `lodComparison_BuildingsPerCounty = 25` — quota per county (8 × 25 = 200 references), overridable via `BuildingsPerCounty` in `user files/DiGi.GIS.Analytical_LodComparisonBenchmark.conf`.
+- `lodComparison_SheetsPerCounty = 5`, `lodComparison_MaxSheetsParsed = 20` — spatial spread and runtime cap per county.
+- `lodComparison_CandidateMultiplier = 2`, `lodComparison_ResidentialShare = 0.75` — pool size and the residential/non-residential target split (19 + 6).
+- `lodComparison_Counties` — the county panel (overridable via `Counties`).
+- `lodComparison_ClosingLadder = [1e-9, 1e-6, 1e-3, 1e-2, 5e-2]` — the closure tolerances a shell may close at before its volume is taken.
+- `lodComparison_IouBinEdges = [0.9, 0.95, 0.99]`, `lodComparison_RatioBinEdges = [1.0, 1.1, 1.3, 1.6, 2.0]` — distribution bin edges.
+- `lodComparison_CrsMin/CrsMax = 100000/900000` — PL-1992 coordinate guard range.
+- WebAPI: `WebApiUrl` conf key (default `https://api.digiproject.uk`), retries `3 × 1 s` doubled per attempt.
+
+### Results — 800 pairs (200 references × 4 LoD1 releases), run of 2026-12-15
+
+Release, fact run alone, three repetitions; all table figures byte-identical across the repetitions (only the embedded `generated_utc` differs); fixture SHA-256 `c0423a0bd0a12a0130146c90d24cae37dff526a280ff579006d8da24981f7745`. Δheights in m, roof areas in m².
+
+**LOD1-2019 × LoD2 (n = 200 pairs)**
+
+| Measure | n | mean | median | SD | min | p05 | p95 | max | bias | 95% CI |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Δ block − eaves | 200 | 2.36 | 2.14 | 1.957 | −0.108 | 0.251 | 4.671 | 20.86 | 2.36 | [2.089, 2.631] |
+| Δ block − ridge | 200 | −1.643 | −1.635 | 0.926 | −5.01 | −3.178 | −0.24 | 0.959 | −1.643 | [−1.772, −1.515] |
+| Δ block − volEq | 188 | 0.149 | 0.02 | 1.459 | −6.507 | −0.362 | 1.552 | 7.733 | 0.149 | [−0.059, 0.358] |
+| Δ roof area | 200 | 28.06 | 21.178 | 30.404 | −22.685 | 0.231 | 82.355 | 206.775 | 28.06 | [23.846, 32.274] |
+| roof ratio | 200 | 1.256 | 1.232 | 0.269 | 0.829 | 1.002 | 1.702 | 3.324 | 1.256 | [1.219, 1.294] |
+| footprint IoU | 200 | 0.963 | 1 | 0.097 | 0.467 | 0.737 | 1 | 1 | 0.963 | [0.95, 0.977] |
+| Δ footprint area | 200 | 0.946 | 0 | 10.242 | −59.373 | −1.866 | 2.593 | 62.107 | 0.946 | [−0.473, 2.365] |
+| base Δz | 200 | 0.035 | 0.01 | 0.131 | −0.69 | −0.07 | 0.23 | 0.63 | 0.035 | [0.017, 0.053] |
+
+**LOD1-2021 × LoD2 (n = 200 pairs)**
+
+| Measure | n | mean | median | SD | min | p05 | p95 | max | bias | 95% CI |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Δ block − eaves | 200 | 2.353 | 2.149 | 1.962 | −0.108 | 0.173 | 4.671 | 20.86 | 2.353 | [2.081, 2.625] |
+| Δ block − ridge | 200 | −1.65 | −1.662 | 0.928 | −5.01 | −3.141 | −0.24 | 0.949 | −1.65 | [−1.779, −1.521] |
+| Δ block − volEq | 188 | 0.141 | 0.016 | 1.461 | −6.507 | −0.419 | 1.552 | 7.733 | 0.141 | [−0.067, 0.35] |
+| Δ roof area | 200 | 26.06 | 20.385 | 35.344 | −134.71 | −0.076 | 84.696 | 206.775 | 26.06 | [21.162, 30.959] |
+| roof ratio | 200 | 1.244 | 1.223 | 0.296 | 0.495 | 1 | 1.734 | 3.324 | 1.244 | [1.203, 1.285] |
+| footprint IoU | 200 | 0.922 | 1 | 0.131 | 0.458 | 0.608 | 1 | 1 | 0.922 | [0.904, 0.94] |
+| Δ footprint area | 200 | −1.054 | 0 | 18 | −138.798 | −24.362 | 11.012 | 62.746 | −1.054 | [−3.549, 1.441] |
+| base Δz | 200 | 0.183 | 0.178 | 0.16 | −0.69 | −0.043 | 0.42 | 0.929 | 0.183 | [0.161, 0.205] |
+
+**LOD1-2022 × LoD2 (n = 200 pairs)**
+
+| Measure | n | mean | median | SD | min | p05 | p95 | max | bias | 95% CI |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Δ block − eaves | 200 | 2.334 | 2.144 | 1.966 | −0.981 | 0.26 | 4.641 | 20.86 | 2.334 | [2.062, 2.607] |
+| Δ block − ridge | 200 | −1.669 | −1.666 | 0.926 | −5.01 | −3.178 | −0.258 | 0.949 | −1.669 | [−1.797, −1.541] |
+| Δ block − volEq | 188 | 0.122 | −0.005 | 1.458 | −6.507 | −0.469 | 1.552 | 7.613 | 0.122 | [−0.086, 0.33] |
+| Δ roof area | 200 | 26.04 | 20.385 | 35.355 | −134.715 | −0.076 | 84.696 | 206.775 | 26.04 | [21.14, 30.939] |
+| roof ratio | 200 | 1.244 | 1.223 | 0.296 | 0.495 | 1 | 1.734 | 3.324 | 1.244 | [1.203, 1.285] |
+| footprint IoU | 200 | 0.921 | 1 | 0.131 | 0.458 | 0.608 | 1 | 1 | 0.921 | [0.903, 0.939] |
+| Δ footprint area | 200 | −1.075 | 0 | 18.002 | −138.803 | −24.362 | 11.012 | 62.746 | −1.075 | [−3.57, 1.42] |
+| base Δz | 200 | 0.219 | 0.198 | 0.126 | −0.48 | 0.086 | 0.4 | 0.929 | 0.219 | [0.202, 0.237] |
+
+**LOD1-2024 × LoD2 (n = 200 pairs)**
+
+| Measure | n | mean | median | SD | min | p05 | p95 | max | bias | 95% CI |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Δ block − eaves | 200 | 2.299 | 2.124 | 2.006 | −0.921 | 0.142 | 4.64 | 20.87 | 2.299 | [2.021, 2.577] |
+| Δ block − ridge | 200 | −1.704 | −1.629 | 0.944 | −5.19 | −3.219 | −0.248 | 0.989 | −1.704 | [−1.835, −1.573] |
+| Δ block − volEq | 188 | 0.085 | −0.02 | 1.524 | −6.577 | −0.901 | 1.608 | 7.758 | 0.085 | [−0.133, 0.303] |
+| Δ roof area | 200 | 25.693 | 18.941 | 35.677 | −134.715 | −4.408 | 84.696 | 206.775 | 25.693 | [20.748, 30.637] |
+| roof ratio | 200 | 1.239 | 1.215 | 0.297 | 0.495 | 0.938 | 1.702 | 3.324 | 1.239 | [1.198, 1.28] |
+| footprint IoU | 200 | 0.91 | 0.998 | 0.135 | 0.458 | 0.588 | 1 | 1 | 0.91 | [0.892, 0.929] |
+| Δ footprint area | 200 | −1.422 | 0 | 18.742 | −138.803 | −28.868 | 17.39 | 62.746 | −1.422 | [−4.019, 1.176] |
+| base Δz | 200 | 0.244 | 0.23 | 0.192 | −0.69 | −0.03 | 0.48 | 1.2 | 0.244 | [0.218, 0.271] |
+
+**Flags per pair stratum** — every stratum: `CrsSuspect` 0, `NoRoof` 0, `OpenShell` 0, `DegenerateFootprint` 0, `IoUFailed` 0, `ClassUnknown` 0, `ImplausibleVolume` **12** (n = 188 in the volume-equivalent rows).
+
+**Per county (pooled over releases)**
+
+| County | n base Δz | mean base Δz | mean IoU | mean roof ratio | n volEq | mean Δ block − volEq |
+|---|---:|---:|---:|---:|---:|---:|
+| 0464 | 100 | 0.143 | 0.985 | 1.065 | 92 | 0.159 |
+| 1211 | 100 | 0.197 | 0.875 | 1.383 | 96 | 0.135 |
+| 1217 | 100 | 0.164 | 0.815 | 1.636 | 88 | 0.596 |
+| 1261 | 100 | 0.187 | 0.998 | 1.146 | 92 | 0.032 |
+| 1465 | 100 | 0.236 | 0.906 | 1.153 | 88 | 0.048 |
+| 1801 | 100 | 0.154 | 0.912 | 1.218 | 96 | −0.199 |
+| 2661 | 100 | 0.14 | 0.966 | 1.106 | 100 | 0.262 |
+| 2802 | 100 | 0.141 | 0.976 | 1.26 | 100 | −0.009 |
+
+**Per class (pooled over releases)**
+
+| Class | n base Δz | mean base Δz | mean IoU | mean roof ratio | n volEq | mean Δ block − volEq |
+|---|---:|---:|---:|---:|---:|---:|
+| Residential | 608 | 0.174 | 0.925 | 1.264 | 568 | 0.228 |
+| NonResidential | 192 | 0.159 | 0.943 | 1.187 | 184 | −0.197 |
+
+**Footprint IoU distribution (pairs)**
+
+| Release | [0, 0.9) | [0.9, 0.95) | [0.95, 0.99) | [0.99, 1) | =1 |
+|---|---:|---:|---:|---:|---:|
+| LOD1-2019 | 27 (13.5%) | 7 (3.5%) | 0 (0%) | 0 (0%) | 166 (83%) |
+| LOD1-2021 | 59 (29.5%) | 13 (6.5%) | 3 (1.5%) | 15 (7.5%) | 110 (55%) |
+| LOD1-2022 | 60 (30%) | 13 (6.5%) | 4 (2%) | 16 (8%) | 107 (53.5%) |
+| LOD1-2024 | 66 (33%) | 17 (8.5%) | 7 (3.5%) | 30 (15%) | 80 (40%) |
+
+**Roof-area ratio distribution (LoD2 / LoD1, pairs)**
+
+| Release | <1 | [1, 1.1) | [1.1, 1.3) | [1.3, 1.6) | [1.6, 2) | ≥ 2 |
+|---|---:|---:|---:|---:|---:|---:|
+| LOD1-2019 | 1 (0.5%) | 55 (27.5%) | 79 (39.5%) | 52 (26%) | 9 (4.5%) | 4 (2%) |
+| LOD1-2021 | 10 (5%) | 53 (26.5%) | 71 (35.5%) | 51 (25.5%) | 10 (5%) | 5 (2.5%) |
+| LOD1-2022 | 10 (5%) | 54 (27%) | 70 (35%) | 51 (25.5%) | 10 (5%) | 5 (2.5%) |
+| LOD1-2024 | 11 (5.5%) | 58 (29%) | 67 (33.5%) | 50 (25%) | 9 (4.5%) | 5 (2.5%) |
+
+### Run protocol
+
+- `dotnet test DiGi.Test/DiGi.GIS.Analytical.xUnit/DiGi.GIS.Analytical.xUnit.csproj -c Release --filter "FullyQualifiedName~BuildingModel_LodComparisonBenchmark"`, the fact **alone**, three repetitions on 2026-12-15. All table figures were byte-identical across the repetitions (SHA-256 of the summary without its `generated_utc` line: `0B8D9D02BA0D6CA3D8F27355F163DCDAF748F083EE2A4E4D52D240D884A60973`; the TSV is byte-identical including the header: `82254AB5A3EA73BF8009D9046D7D01FB3436A13DC5962C1CBC55B84A4FC6648A`).
+- Draw and Verify need `DIGI_TEST_MAX_DURATION=Long` and the machine conf; the default pass runs only Integrity, FixturePair and the benchmark (20 s / 18 s / 0.19 s measured for Draw / Verify / benchmark).
+- The sample fixture is deterministic (seed 22, documented shuffles) and committed at `DiGi.Test/files/LoDComparisonSample.json` (SHA-256 above); `BuildingModel_LodSample_Verify` re-derives every stored scalar from the Geoportal archives.
+- Machine spec captured with `Get-CimInstance` and `dotnet --version`.
+
+### Analysis
+
+- **Base elevation follows the LoD1 release's vertical datum — the benchmark's own datum control.** Mean `base Δz` orders itself by the LoD1 vintage against the single KRON86-era LoD2: **+0.035 m (2019) → +0.183 (2021) → +0.219 (2022) → +0.244 (2024)**, every CI excluding zero except the 2019 one being tight around it. 2019 and LoD2 share `PL-KRON86-NH` and differ by ~0.03 m — the control row; the EVRF2007-labelled releases (2021/2022) and `EPSG:9651` (2024) read higher by the KRON86→EVRF2007 step (~0.165 m mean over Poland, the same reference value used in the elevation benchmark above), plus ~0.06–0.08 m of release-specific drift. The paper can cite this as an internal replication of the datum effect on a building-matched sample — unlike the elevation benchmark, nothing here is confounded with geography or sample draw.
+- **The LoD1 block height tracks the volume-equivalent mean height of the LoD2 solid, not the eaves.** `Δ block − volEq` has mean +0.09…+0.15 m with medians within ±0.02 m of zero (2019 CI [−0.06, 0.36] includes zero), while `Δ block − eaves` is +2.30…+2.36 m and `Δ block − ridge` −1.64…−1.70 m: Budynki3D LoD1 heights sit mid-roof (≈ (eaves + ridge)/2 + 0.3 m on the fixture pair), i.e. they are closer to an average-height convention than to either roof edge.
+- **Roof area: LoD2 pitched roofs average 1.24–1.26× the LoD1 flat footprint** (medians 1.215–1.232, p95 ≈ 1.70, max 3.32 — the steep mountain pairs in `1217`, county mean ratio 1.636). 0.5–5.5% of pairs fall below 1, where the LoD2 photogrammetric ground/roof is smaller than the BDOT-derived LoD1 footprint.
+- **Footprints agree exactly in 40–83% of pairs and drift with the LoD1 vintage.** Median IoU ≈ 1.00 in every stratum; the share of *identical* rings falls 83% (2019) → 55% → 53.5% → 40% (2024) and the mean IoU drifts 0.963 → 0.910 — consistent with each LoD1 release being rebuilt from its own BDOT10k vintage while the LoD2 ground surface is fixed (2017 CAPAP). County means span 0.815 (mountain `1217`) to 0.998 (Kraków `1261`): the disagreement concentrates where footprints were revised.
+- **Quality flags: clean except three broken LoD2 meshes.** Zero `CrsSuspect`, `NoRoof`, `OpenShell`, `DegenerateFootprint`, `IoUFailed` and `ClassUnknown` in all 800 pairs. `ImplausibleVolume` flags 12 rows per stratum (3 buildings × 4 releases) — shells that close on the closure ladder but carry inverted or overlapping faces, with absurd volume-equivalent heights (89 867 m and 17 332 m on the worst two); the bounding-box bound `(MaxZ − MinZ) × BBoxArea / footprint` catches them and excludes only the volume-equivalent measures.
+- **Building use barely matters** — residential vs non-residential: mean IoU 0.925 vs 0.943, roof ratio 1.264 vs 1.187, base Δz 0.174 vs 0.159 m. The LoD1/LoD2 disagreement is a property of the geometry sources, not of the building class.
 
 ---
 
